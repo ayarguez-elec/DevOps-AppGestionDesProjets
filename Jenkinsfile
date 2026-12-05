@@ -38,30 +38,35 @@ pipeline {
                 }
             }
         }
-        stage('Quality Gate') {
-            steps {
-                dir('backend') {
-                    withSonarQubeEnv('SonarQube') {
-                        sh '''
-                        TASK_URL=$(grep 'ceTaskUrl=' target/sonar/report-task.txt | cut -d'=' -f2-)
-                        for i in $(seq 1 30); do
-                            STATUS=$(curl -s -u "$SONAR_AUTH_TOKEN:" "$TASK_URL" | grep -o '"status":"[^"]*"' | head -1 | cut -d'"' -f4)
-                            echo "Analyse SonarQube statut: $STATUS"
-                            if [ "$STATUS" = "SUCCESS" ]; then break; fi
-                            if [ "$STATUS" = "FAILED" ] || [ "$STATUS" = "CANCELED" ]; then exit 1; fi
-                            sleep 2
-                        done
-                        QG_STATUS=$(curl -s -u "$SONAR_AUTH_TOKEN:" "${SONAR_HOST_URL}/api/qualitygates/project_status?projectKey=backend-devops" | grep -o '"status":"[^"]*"' | head -1 | cut -d'"' -f4)
-                        echo "Quality Gate status: $QG_STATUS"
-                        if [ "$QG_STATUS" != "OK" ]; then
-                            echo "Quality Gate ECHOUE ($QG_STATUS)"
-                            exit 1
-                        fi
-                        '''
-                    }
-                }
+       stage('Quality Gate') {
+    steps {
+        dir('backend') {
+            withSonarQubeEnv('SonarQube') {
+                sh '''
+                TASK_URL=$(grep 'ceTaskUrl=' target/sonar/report-task.txt | cut -d'=' -f2-)
+                STATUS=""
+                for i in $(seq 1 150); do
+                    STATUS=$(curl -s -u "$SONAR_AUTH_TOKEN:" "$TASK_URL" | grep -o '"status":"[^"]*"' | head -1 | cut -d'"' -f4)
+                    echo "Analyse SonarQube statut: $STATUS"
+                    if [ "$STATUS" = "SUCCESS" ]; then break; fi
+                    if [ "$STATUS" = "FAILED" ] || [ "$STATUS" = "CANCELED" ]; then exit 1; fi
+                    sleep 2
+                done
+                if [ "$STATUS" != "SUCCESS" ]; then
+                    echo "Timeout: SonarQube n'a pas termine le traitement"
+                    exit 1
+                fi
+                QG_STATUS=$(curl -s -u "$SONAR_AUTH_TOKEN:" "${SONAR_HOST_URL}/api/qualitygates/project_status?projectKey=backend-devops" | grep -o '"status":"[^"]*"' | head -1 | cut -d'"' -f4)
+                echo "Quality Gate status: $QG_STATUS"
+                if [ "$QG_STATUS" != "OK" ]; then
+                    echo "Quality Gate ECHOUE ($QG_STATUS)"
+                    exit 1
+                fi
+                '''
             }
         }
+    }
+}
         stage('Build Deliverable') {
             steps {
                 dir('backend') {
