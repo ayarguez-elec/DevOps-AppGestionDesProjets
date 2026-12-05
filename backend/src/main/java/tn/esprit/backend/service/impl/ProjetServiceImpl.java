@@ -38,4 +38,23 @@ public class ProjetServiceImpl implements IProjetService {
     public List<Projet> getAllProjets() {
         return projetRepository.findAll();
     }
+
+    public void bugDemo(String name) {
+        String s = null;
+        System.out.println(s.length());   // NullPointerException : déréférencement de null
+
+        name.toUpperCase();               // valeur de retour ignorée
+
+        int a = 1;
+        a = a;                            // affectation sur soi-même
+
+        if (a == a) {                     // sous-expressions identiques
+            System.out.println("toujours vrai");
+        }
+
+        String x = new String("abc");
+        if (x == "abc") {                 // comparaison de String avec ==
+            System.out.println("égal");
+        }
+    }
 }
